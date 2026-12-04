@@ -14,6 +14,9 @@ set -euo pipefail
 #   bootloader.bin, partitions.bin
 #   crosspoint-m5paper-full.bin  everything merged, flash at 0x0 for a first install
 
+# PlatformIO prints non-ASCII marks; keep Windows consoles and log files from choking on them
+export PYTHONIOENCODING=utf-8
+
 PIO="${PIO:-pio}"
 PYTHON="${PYTHON:-python}"
 INI="platformio.ini"
