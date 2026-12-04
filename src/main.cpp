@@ -422,6 +422,15 @@ void loop() {
     renderer.displayBuffer(HalDisplay::HALF_REFRESH);
   }
 
+#if CROSSPOINT_M5PAPER
+  // Holding the side wheel in for a second puts the M5Paper to sleep (shows the sleep screen)
+  if (gpio.wasPressed(HalGPIO::BTN_POWER)) {
+    LOG_DBG("SLP", "Wheel held: going to sleep");
+    enterDeepSleep();
+    return;
+  }
+#endif
+
   const unsigned long sleepTimeoutMs = SETTINGS.getSleepTimeoutMs();
   if (millis() - lastActivityTime >= sleepTimeoutMs) {
     LOG_DBG("SLP", "Auto-sleep triggered after %lu ms of inactivity", sleepTimeoutMs);

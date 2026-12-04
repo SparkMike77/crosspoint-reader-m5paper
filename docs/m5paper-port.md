@@ -18,7 +18,8 @@ Known gaps:
   (`partitions_m5paper.csv`, 0xC90000). `src/PartitionFonts.cpp` copies it into PSRAM at boot
   (~0.8 MB, ~120 ms). An OTA update does not rewrite the partition. If it is missing,
   OpenDyslexic falls back to Bookerly.
-- Confirmed by use: power on/off on battery, Wi-Fi. Untested: sleep screens, OTA.
+- Confirmed by use: power on/off on battery, Wi-Fi, sleep screens (dark, cover; wheel-hold
+  sleep and wheel wake on USB, full power-off on battery). Untested: OTA.
 - The GT911 comes up at 0x14 or 0x5D depending on boot timing. The driver tries both.
 
 ## Verified on hardware
@@ -55,7 +56,7 @@ controller and is driven directly over a parallel bus by `EPD_Painter`, which is
 | HalDisplay | `EPD_Painter` paints an 8bpp buffer (0 white..3 black) | Pack to 4bpp and push through the IT8951 (M5GFX `Panel_IT8951`, or direct). Map FULL/HALF/FAST to GC16/GL16/DU. Partial-area updates are possible |
 | SPI bus | SD has its own bus (CS 47) | **SD (CS 4) and the IT8951 (CS 15) share SCK 14 / MOSI 12 / MISO 13**, so the two need a shared lock |
 | Touch | SDA 41, SCL 42, INT 48 | SDA 21, SCL 22, INT 36 |
-| Input | Touch + power button | Touch + side wheel: GPIO 37 / 38 / 39 → Prev / Confirm / Next, the original CrossPoint button model |
+| Input | Touch + power button | Touch + side wheel: up / down → page back / forward, short push → Confirm (on release), hold 1 s → sleep |
 | Power | GPIO 44 power-off pulse, battery ADC GPIO 3 | GPIO 2 main-power hold (low = off), GPIO 5 ext power, GPIO 23 EPD power, battery ADC GPIO 35 |
 | HalSystem | Xtensa panic handler | Same architecture, so it should carry over |
 | OTA | Pulls Paper S3 release binaries | Must point at this repo's releases |

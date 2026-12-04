@@ -79,6 +79,7 @@ class HalGPIO {
   // Footer nav bar height (portrait pixels from bottom edge)
   int16_t footerHeight = 0;
   uint8_t touchOrientation = 0;
+  bool positionFromWheel = false;  // M5Paper: last selection came from the wheel, not a touch
 
   void transformTouchPoint(int16_t rawX, int16_t rawY, int16_t* outX, int16_t* outY) const;
 };

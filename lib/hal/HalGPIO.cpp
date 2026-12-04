@@ -59,6 +59,7 @@ static constexpr int M5PAPER_WHEEL_UP = 37;
 static constexpr int M5PAPER_WHEEL_PUSH = 38;
 static constexpr int M5PAPER_WHEEL_DOWN = 39;
 static constexpr unsigned long WHEEL_DEBOUNCE_MS = 20;
+static constexpr unsigned long WHEEL_HOLD_SLEEP_MS = 1000;  // hold the wheel this long to sleep
 #endif
 
 void HalGPIO::begin() {
@@ -91,13 +92,21 @@ void HalGPIO::begin() {
 }
 
 #if CROSSPOINT_M5PAPER
-// Side wheel: up / push / down -> BTN_UP / BTN_CONFIRM / BTN_DOWN (debounced).
-static uint16_t readWheel() {
+// Side wheel (debounced):
+//   up / down  -> BTN_UP / BTN_DOWN while held
+//   push       -> BTN_CONFIRM for one update when released (a short press)
+//   push held  -> BTN_POWER once held WHEEL_HOLD_SLEEP_MS (no CONFIRM on release)
+// Returns the button bits; sets wheelSelect when a short push was released.
+static uint16_t readWheel(bool& wheelSelect) {
   static uint16_t stable = 0, last = 0;
   static unsigned long changedAt = 0;
+  static bool pushHeld = false, pushLong = false;
+  static unsigned long pushSince = 0;
+  constexpr uint16_t PUSH = 1 << 15;  // internal bit, never reported
+
   uint16_t raw = 0;
   if (!digitalRead(M5PAPER_WHEEL_UP)) raw |= 1 << HalGPIO::BTN_UP;
-  if (!digitalRead(M5PAPER_WHEEL_PUSH)) raw |= 1 << HalGPIO::BTN_CONFIRM;
+  if (!digitalRead(M5PAPER_WHEEL_PUSH)) raw |= PUSH;
   if (!digitalRead(M5PAPER_WHEEL_DOWN)) raw |= 1 << HalGPIO::BTN_DOWN;
   if (raw != last) {
     last = raw;
@@ -105,11 +114,31 @@ static uint16_t readWheel() {
   } else if (millis() - changedAt >= WHEEL_DEBOUNCE_MS) {
     stable = raw;
   }
-  return stable;
+
+  uint16_t out = stable & ~PUSH;
+  const bool push = stable & PUSH;
+  if (push && !pushHeld) {
+    pushHeld = true;
+    pushLong = false;
+    pushSince = millis();
+  }
+  if (push && millis() - pushSince >= WHEEL_HOLD_SLEEP_MS) pushLong = true;
+  if (push && pushLong) out |= 1 << HalGPIO::BTN_POWER;
+  if (!push && pushHeld) {
+    pushHeld = false;
+    if (!pushLong) {
+      out |= 1 << HalGPIO::BTN_CONFIRM;
+      wheelSelect = true;
+    }
+  }
+  return out;
 }
 #endif
 
 int16_t HalGPIO::getLastTouchX() const {
+#if CROSSPOINT_M5PAPER
+  if (positionFromWheel) return -1;  // the wheel selects the highlighted item, not the last touch
+#endif
   int16_t logicalX = 0;
   int16_t logicalY = 0;
   transformTouchPoint(lastTouchX, lastTouchY, &logicalX, &logicalY);
@@ -117,6 +146,9 @@ int16_t HalGPIO::getLastTouchX() const {
 }
 
 int16_t HalGPIO::getLastTouchY() const {
+#if CROSSPOINT_M5PAPER
+  if (positionFromWheel) return -1;
+#endif
   int16_t logicalX = 0;
   int16_t logicalY = 0;
   transformTouchPoint(lastTouchX, lastTouchY, &logicalX, &logicalY);
@@ -241,7 +273,12 @@ void HalGPIO::update() {
   }
 
 #if CROSSPOINT_M5PAPER
-  currentState |= readWheel();
+  {
+    bool wheelSelect = false;
+    currentState |= readWheel(wheelSelect);
+    if (wheelSelect) positionFromWheel = true;
+    if (touchActive) positionFromWheel = false;
+  }
 #endif
 
   // Track press timing
