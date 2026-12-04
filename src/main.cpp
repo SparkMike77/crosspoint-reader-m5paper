@@ -18,6 +18,7 @@
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "KOReaderCredentialStore.h"
+#include "PartitionFonts.h"
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
 #include "activities/Activity.h"
@@ -87,7 +88,7 @@ EpdFont notosans18BoldItalicFont(&notosans_18_bolditalic);
 EpdFontFamily notosans18FontFamily(&notosans18RegularFont, &notosans18BoldFont, &notosans18ItalicFont,
                                    &notosans18BoldItalicFont);
 
-#ifndef OMIT_OPENDYSLEXIC
+#ifndef OPENDYSLEXIC_FROM_PARTITION
 EpdFont opendyslexic8RegularFont(&opendyslexic_8_regular);
 EpdFont opendyslexic8BoldFont(&opendyslexic_8_bold);
 EpdFont opendyslexic8ItalicFont(&opendyslexic_8_italic);
@@ -112,7 +113,7 @@ EpdFont opendyslexic14ItalicFont(&opendyslexic_14_italic);
 EpdFont opendyslexic14BoldItalicFont(&opendyslexic_14_bolditalic);
 EpdFontFamily opendyslexic14FontFamily(&opendyslexic14RegularFont, &opendyslexic14BoldFont, &opendyslexic14ItalicFont,
                                        &opendyslexic14BoldItalicFont);
-#endif  // OMIT_OPENDYSLEXIC
+#endif  // !OPENDYSLEXIC_FROM_PARTITION
 #endif  // OMIT_FONTS
 
 EpdFont smallFont(&notosans_8_regular);
@@ -197,6 +198,32 @@ void enterDeepSleep() {
   powerManager.startDeepSleep(gpio);
 }
 
+#ifdef OPENDYSLEXIC_FROM_PARTITION
+// OpenDyslexic lives in the 'fonts' flash partition and is loaded into PSRAM,
+// keeping the app's mapped read-only data under the ESP32's 4 MB limit.
+void insertPartitionOpenDyslexic() {
+  if (!PartitionFonts::load()) return;
+  static const struct {
+    int id;
+    int size;
+  } sizes[] = {{OPENDYSLEXIC_8_FONT_ID, 8},
+               {OPENDYSLEXIC_10_FONT_ID, 10},
+               {OPENDYSLEXIC_12_FONT_ID, 12},
+               {OPENDYSLEXIC_14_FONT_ID, 14}};
+  static const char* const styles[] = {"regular", "bold", "italic", "bolditalic"};
+  for (const auto& s : sizes) {
+    const EpdFont* fonts[4] = {};
+    for (int i = 0; i < 4; i++) {
+      char name[40];
+      snprintf(name, sizeof(name), "opendyslexic_%d_%s", s.size, styles[i]);
+      const EpdFontData* data = PartitionFonts::find(name);
+      fonts[i] = data ? new EpdFont(data) : nullptr;  // lives for the whole run
+    }
+    if (fonts[0]) renderer.insertFont(s.id, EpdFontFamily(fonts[0], fonts[1], fonts[2], fonts[3]));
+  }
+}
+#endif
+
 void setupDisplayAndFonts() {
   display.begin();
   renderer.begin();
@@ -219,12 +246,14 @@ void setupDisplayAndFonts() {
   renderer.insertFont(NOTOSANS_14_FONT_ID, notosans14FontFamily);
   renderer.insertFont(NOTOSANS_16_FONT_ID, notosans16FontFamily);
   renderer.insertFont(NOTOSANS_18_FONT_ID, notosans18FontFamily);
-#ifndef OMIT_OPENDYSLEXIC
+#ifdef OPENDYSLEXIC_FROM_PARTITION
+  insertPartitionOpenDyslexic();
+#else
   renderer.insertFont(OPENDYSLEXIC_8_FONT_ID, opendyslexic8FontFamily);
   renderer.insertFont(OPENDYSLEXIC_10_FONT_ID, opendyslexic10FontFamily);
   renderer.insertFont(OPENDYSLEXIC_12_FONT_ID, opendyslexic12FontFamily);
   renderer.insertFont(OPENDYSLEXIC_14_FONT_ID, opendyslexic14FontFamily);
-#endif  // OMIT_OPENDYSLEXIC
+#endif  // OPENDYSLEXIC_FROM_PARTITION
 #endif  // OMIT_FONTS
   renderer.insertFont(UI_10_FONT_ID, ui10FontFamily);
   renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);

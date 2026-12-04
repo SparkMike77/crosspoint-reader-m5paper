@@ -11,10 +11,14 @@ checked against known screen positions), side wheel, battery reading, and openin
 an EPUB all work.
 
 Known gaps:
-- **OpenDyslexic is left out** (`OMIT_OPENDYSLEXIC`). With it, read-only data is 4.14 MB, and
-  the ESP32 maps at most 4 MB of flash as data. That crashes at boot in `esp_mmu_map_init`.
-  Fix idea: load the active font family into PSRAM instead of mapping every font from flash.
-- Untested so far: power-off and wake on battery, Wi-Fi features, sleep screens, OTA.
+- **OpenDyslexic is loaded from flash into PSRAM** (`OPENDYSLEXIC_FROM_PARTITION`). With every
+  font built in, read-only data is 4.14 MB, and the ESP32 maps at most 4 MB of flash as data
+  (boot crash in `esp_mmu_map_init`). `scripts/m5paper_fonts.py` packs the OpenDyslexic headers
+  into `fonts.bin`, which a normal upload writes to the `fonts` partition
+  (`partitions_m5paper.csv`, 0xC90000). `src/PartitionFonts.cpp` copies it into PSRAM at boot
+  (~0.8 MB, ~120 ms). An OTA update does not rewrite the partition. If it is missing,
+  OpenDyslexic falls back to Bookerly.
+- Confirmed by use: power on/off on battery, Wi-Fi. Untested: sleep screens, OTA.
 - The GT911 comes up at 0x14 or 0x5D depending on boot timing. The driver tries both.
 
 ## Verified on hardware

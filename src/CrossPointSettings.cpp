@@ -1,3 +1,4 @@
+#include "PartitionFonts.h"
 #include "CrossPointSettings.h"
 
 #include <HalStorage.h>
@@ -308,9 +309,9 @@ int CrossPointSettings::getRefreshFrequency() const {
 }
 
 int CrossPointSettings::getReaderFontId() const {
-#ifdef OMIT_OPENDYSLEXIC
-  // Not built into this firmware: fall back to Bookerly
-  switch (fontFamily == OPENDYSLEXIC ? static_cast<uint8_t>(BOOKERLY) : fontFamily) {
+#ifdef OPENDYSLEXIC_FROM_PARTITION
+  // Loaded from the fonts partition; fall back to Bookerly if that failed
+  switch (fontFamily == OPENDYSLEXIC && !PartitionFonts::loaded() ? static_cast<uint8_t>(BOOKERLY) : fontFamily) {
 #else
   switch (fontFamily) {
 #endif
