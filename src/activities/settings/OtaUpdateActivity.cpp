@@ -134,7 +134,9 @@ void OtaUpdateActivity::render(RenderLock&&) {
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   } else if (state == FINISHED) {
     renderer.drawCenteredText(UI_10_FONT_ID, top, tr(STR_UPDATE_COMPLETE), true, EpdFontFamily::BOLD);
+#if !CROSSPOINT_M5PAPER  // the M5Paper restarts by itself (see loop())
     renderer.drawCenteredText(UI_10_FONT_ID, top + height + metrics.verticalSpacing, tr(STR_POWER_ON_HINT));
+#endif
   }
 
   renderer.displayBuffer();
@@ -205,6 +207,22 @@ void OtaUpdateActivity::loop() {
     }
     return;
   }
+
+#if CROSSPOINT_M5PAPER
+  // The M5Paper has no power button that restarts it, and its USB-powered sleep
+  // is a deep sleep whose wake-up reuses the previous app (the bootloader skips
+  // validation on deep-sleep wake). Restart now so the new app slot is booted.
+  if (state == FINISHED) {
+    static unsigned long finishedAt = 0;
+    if (finishedAt == 0) finishedAt = millis();
+    if (millis() - finishedAt > 3000) {
+      LOG_INF("OTA", "Restarting into the new firmware");
+      delay(100);
+      ESP.restart();
+    }
+    return;
+  }
+#endif
 
   if (state == SHUTTING_DOWN) {
     ESP.restart();
