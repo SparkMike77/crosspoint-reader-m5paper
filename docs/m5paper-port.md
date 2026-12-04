@@ -4,6 +4,19 @@ This fork retargets the M5Paper S3 port to the **original M5Paper**: ESP32-D0WDQ
 16 MB flash, 8 MB PSRAM (4 MB directly mapped), IT8951 e-paper controller, GT911 touch,
 3-way side wheel, microSD.
 
+## Status
+
+The app boots and runs on a real M5Paper (env `m5paper`). Display, SD card, touch (alignment
+checked against known screen positions), side wheel, battery reading, and opening and reading
+an EPUB all work.
+
+Known gaps:
+- **OpenDyslexic is left out** (`OMIT_OPENDYSLEXIC`). With it, read-only data is 4.14 MB, and
+  the ESP32 maps at most 4 MB of flash as data. That crashes at boot in `esp_mmu_map_init`.
+  Fix idea: load the active font family into PSRAM instead of mapping every font from flash.
+- Untested so far: power-off and wake on battery, Wi-Fi features, sleep screens, OTA.
+- The GT911 comes up at 0x14 or 0x5D depending on boot timing. The driver tries both.
+
 ## Verified on hardware
 
 `bringup/it8951_probe/` is a standalone PlatformIO sketch. It talks to the IT8951 directly,

@@ -77,7 +77,7 @@ void HalGPIO::begin() {
   pinMode(M5PAPER_WHEEL_DOWN, INPUT);
   SPI.begin(PAPERS3_SD_SCK, PAPERS3_SD_MISO, PAPERS3_SD_MOSI, -1);
   // GT911 on I2C (SDA=21, SCL=22, INT=36)
-  if (!touch.begin(21, 22, 36, 0x5D) && !touch.begin(21, 22, 36, 0x14)) {
+  if (!touch.begin(21, 22, 36, 0x14)) {  // driver also tries 0x5D
     LOG_ERR("GPIO", "GT911 touch init failed");
   }
 #else
