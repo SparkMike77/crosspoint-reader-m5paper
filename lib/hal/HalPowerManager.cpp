@@ -8,11 +8,21 @@
 
 #include "HalGPIO.h"
 
+#if CROSSPOINT_M5PAPER
+// Original M5Paper: GPIO2 holds the main power on; driving it low cuts power on battery.
+static constexpr int MAIN_PWR_PIN = 2;
+static constexpr int WHEEL_PUSH_PIN = 38;  // wakes from deep sleep when USB keeps the board powered
+// Battery voltage on GPIO35 behind a 1:2 divider (M5Unified uses a ratio of 2.0)
+static constexpr int BAT_ADC_PIN = 35;
+static constexpr uint16_t BAT_RATIO_X100 = 200;
+#else
 // M5PaperS3 power-off pulse pin (active-high pulse turns off PMIC)
 static constexpr int PWROFF_PULSE_PIN = 44;
 
 // M5PaperS3 battery voltage ADC pin (hardware voltage divider, ~2.04x ratio)
 static constexpr int BAT_ADC_PIN = 3;
+static constexpr uint16_t BAT_RATIO_X100 = 204;
+#endif
 static constexpr int BAT_ADC_SAMPLES = 16;         // Number of ADC samples to average
 static constexpr uint16_t BAT_HYSTERESIS_MV = 30;  // Only update if voltage changed by ≥30mV (~3%)
 static uint16_t lastBattMv = 0;                     // Cached smoothed voltage
@@ -82,6 +92,15 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio) const {
     gpio.update();
   }
 
+#if CROSSPOINT_M5PAPER
+  // Release the power hold: on battery this switches the M5Paper off until it
+  // is powered on again. On USB power the board stays up, so fall back to deep
+  // sleep woken by pressing the wheel.
+  digitalWrite(MAIN_PWR_PIN, LOW);
+  delay(200);
+  esp_sleep_enable_ext0_wakeup(static_cast<gpio_num_t>(WHEEL_PUSH_PIN), 0);
+  esp_deep_sleep_start();
+#else
   // Power off via GPIO44 pulse to PMIC
   // This turns off the device completely; wakeup is via power button through PMIC
   pinMode(PWROFF_PULSE_PIN, OUTPUT);
@@ -94,6 +113,7 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio) const {
   // device would be stuck in unrecoverable deep sleep.
   esp_sleep_enable_timer_wakeup(5 * 1000 * 1000);  // 5 seconds in microseconds
   esp_deep_sleep_start();
+#endif
 }
 
 uint16_t HalPowerManager::getBatteryPercentage() const {
@@ -110,7 +130,7 @@ uint16_t HalPowerManager::getBatteryPercentage() const {
     sum += analogReadMilliVolts(BAT_ADC_PIN);
   }
   const uint16_t adcMv = (uint16_t)(sum / BAT_ADC_SAMPLES);
-  const uint16_t battMv = (uint16_t)((adcMv * 204) / 100);
+  const uint16_t battMv = (uint16_t)((adcMv * BAT_RATIO_X100) / 100);
 
   // Hysteresis: only update cached voltage if change exceeds threshold.
   // Prevents the raw percentage from flickering between adjacent values.

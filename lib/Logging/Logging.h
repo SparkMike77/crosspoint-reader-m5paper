@@ -27,7 +27,7 @@ won't trigger deprecation warnings.
 #define LOG_LEVEL 0
 #endif
 
-static HWCDC& logSerial = Serial;
+static decltype(Serial)& logSerial = Serial;  // HWCDC on the Paper S3, HardwareSerial on the M5Paper
 
 void logPrintf(const char* level, const char* origin, const char* format, ...);
 

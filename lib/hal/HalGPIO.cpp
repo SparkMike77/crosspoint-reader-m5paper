@@ -50,14 +50,64 @@ void HalGPIO::transformTouchPoint(int16_t rawX, int16_t rawY, int16_t* outX, int
 static constexpr int16_t ZONE_LEFT_END = PORT_W / 3;         // 180
 static constexpr int16_t ZONE_RIGHT_START = PORT_W * 2 / 3;  // 360
 
+#if CROSSPOINT_M5PAPER
+// Original M5Paper pins
+static constexpr int M5PAPER_MAIN_PWR = 2;  // hold high to stay on when running on battery
+static constexpr int M5PAPER_EPD_PWR = 23;
+static constexpr int M5PAPER_EPD_CS = 15;   // IT8951 shares the SD card's SPI bus
+static constexpr int M5PAPER_WHEEL_UP = 37;
+static constexpr int M5PAPER_WHEEL_PUSH = 38;
+static constexpr int M5PAPER_WHEEL_DOWN = 39;
+static constexpr unsigned long WHEEL_DEBOUNCE_MS = 20;
+#endif
+
 void HalGPIO::begin() {
+#if CROSSPOINT_M5PAPER
+  pinMode(M5PAPER_MAIN_PWR, OUTPUT);
+  digitalWrite(M5PAPER_MAIN_PWR, HIGH);
+  pinMode(M5PAPER_EPD_PWR, OUTPUT);
+  digitalWrite(M5PAPER_EPD_PWR, HIGH);
+  // Deselect both devices on the shared bus before either driver starts
+  pinMode(M5PAPER_EPD_CS, OUTPUT);
+  digitalWrite(M5PAPER_EPD_CS, HIGH);
+  pinMode(PAPERS3_SD_CS, OUTPUT);
+  digitalWrite(PAPERS3_SD_CS, HIGH);
+  pinMode(M5PAPER_WHEEL_UP, INPUT);  // external pull-ups, active low
+  pinMode(M5PAPER_WHEEL_PUSH, INPUT);
+  pinMode(M5PAPER_WHEEL_DOWN, INPUT);
+  SPI.begin(PAPERS3_SD_SCK, PAPERS3_SD_MISO, PAPERS3_SD_MOSI, -1);
+  // GT911 on I2C (SDA=21, SCL=22, INT=36)
+  if (!touch.begin(21, 22, 36, 0x5D) && !touch.begin(21, 22, 36, 0x14)) {
+    LOG_ERR("GPIO", "GT911 touch init failed");
+  }
+#else
   // Initialize SD card SPI bus with PaperS3 pins
   SPI.begin(PAPERS3_SD_SCK, PAPERS3_SD_MISO, PAPERS3_SD_MOSI, PAPERS3_SD_CS);
   // Initialize GT911 touch on I2C1 (SDA=41, SCL=42, INT=48)
   if (!touch.begin(41, 42, 48, 0x14)) {
     LOG_ERR("GPIO", "GT911 touch init failed");
   }
+#endif
 }
+
+#if CROSSPOINT_M5PAPER
+// Side wheel: up / push / down -> BTN_UP / BTN_CONFIRM / BTN_DOWN (debounced).
+static uint16_t readWheel() {
+  static uint16_t stable = 0, last = 0;
+  static unsigned long changedAt = 0;
+  uint16_t raw = 0;
+  if (!digitalRead(M5PAPER_WHEEL_UP)) raw |= 1 << HalGPIO::BTN_UP;
+  if (!digitalRead(M5PAPER_WHEEL_PUSH)) raw |= 1 << HalGPIO::BTN_CONFIRM;
+  if (!digitalRead(M5PAPER_WHEEL_DOWN)) raw |= 1 << HalGPIO::BTN_DOWN;
+  if (raw != last) {
+    last = raw;
+    changedAt = millis();
+  } else if (millis() - changedAt >= WHEEL_DEBOUNCE_MS) {
+    stable = raw;
+  }
+  return stable;
+}
+#endif
 
 int16_t HalGPIO::getLastTouchX() const {
   int16_t logicalX = 0;
@@ -189,6 +239,10 @@ void HalGPIO::update() {
 
     sawMultiTouch = false;
   }
+
+#if CROSSPOINT_M5PAPER
+  currentState |= readWheel();
+#endif
 
   // Track press timing
   uint16_t newPresses = currentState & ~previousState;

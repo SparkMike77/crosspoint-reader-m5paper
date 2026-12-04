@@ -1,3 +1,5 @@
+// Paper S3 display driver (EPD_Painter). The original M5Paper uses HalDisplayIT8951.cpp.
+#if !CROSSPOINT_M5PAPER
 #include <EPD_Painter.h>
 #include <EPD_Painter_presets.h>
 #include <HalDisplay.h>
@@ -208,3 +210,5 @@ void HalDisplay::displayGrayBuffer(bool turnOffScreen) {
   epd->paint(frameBuffer);
   freeGrayscaleBuffers();
 }
+
+#endif  // !CROSSPOINT_M5PAPER

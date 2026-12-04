@@ -308,7 +308,12 @@ int CrossPointSettings::getRefreshFrequency() const {
 }
 
 int CrossPointSettings::getReaderFontId() const {
+#ifdef OMIT_OPENDYSLEXIC
+  // Not built into this firmware: fall back to Bookerly
+  switch (fontFamily == OPENDYSLEXIC ? static_cast<uint8_t>(BOOKERLY) : fontFamily) {
+#else
   switch (fontFamily) {
+#endif
     case BOOKERLY:
     default:
       switch (fontSize) {

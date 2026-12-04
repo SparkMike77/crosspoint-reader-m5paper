@@ -63,4 +63,10 @@ class HalDisplay {
   uint8_t* grayLsbBuffer = nullptr;
   uint8_t* grayMsbBuffer = nullptr;
   void freeGrayscaleBuffers();
+
+#if CROSSPOINT_M5PAPER
+  // Original M5Paper (IT8951): packed 4bpp copy of the controller's image memory
+  uint8_t* shadow = nullptr;
+  void pushFrame(uint16_t mode, bool full);
+#endif
 };

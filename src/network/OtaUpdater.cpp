@@ -9,7 +9,7 @@
 
 namespace {
 constexpr char latestReleaseUrl[] =
-    "https://api.github.com/repos/juicecultus/crosspoint-reader-papers3/releases/latest";
+    "https://api.github.com/repos/SparkMike77/crosspoint-reader-m5paper/releases/latest";
 
 /* This is buffer and size holder to keep upcoming data from latestReleaseUrl */
 char* local_buf;

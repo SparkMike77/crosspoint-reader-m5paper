@@ -9,7 +9,9 @@
 
 namespace {
 constexpr uint8_t SD_CS_PIN = PAPERS3_SD_CS;
-#if CROSSPOINT_PAPERS3
+#if CROSSPOINT_M5PAPER
+constexpr uint32_t SPI_FREQ = 20000000;  // M5Paper: bus shared with the IT8951, routed through the GPIO matrix
+#elif CROSSPOINT_PAPERS3
 constexpr uint32_t SPI_FREQ = 40000000;  // 40MHz — ESP32-S3 SPI supports higher clocks
 #else
 constexpr uint32_t SPI_FREQ = 25000000;  // 25MHz for X4 SD card
